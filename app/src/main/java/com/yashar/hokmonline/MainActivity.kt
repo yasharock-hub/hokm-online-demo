@@ -3,13 +3,13 @@ package com.yashar.hokmonline
 
 import android.app.Activity
 import android.app.AlertDialog
-import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.MotionEvent
 import android.view.View
 import kotlin.random.Random
@@ -17,7 +17,7 @@ import kotlin.random.Random
 class MainActivity : Activity() {
 
     data class Card(val suit: String, val rank: Int) {
-        fun label(): String = when (rank) {
+        fun label() = when (rank) {
             11 -> "J"
             12 -> "Q"
             13 -> "K"
@@ -46,6 +46,11 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        window.decorView.systemUiVisibility = 0
+        window.statusBarColor = Color.rgb(5, 49, 35)
+        window.navigationBarColor = Color.rgb(5, 49, 35)
+
         board = GameBoard()
         setContentView(board)
         startGame()
@@ -80,7 +85,10 @@ class MainActivity : Activity() {
 
         sortHands()
         board.invalidate()
-        chooseTrump()
+
+        board.post {
+            chooseTrump()
+        }
     }
 
     private fun sortHands() {
@@ -259,6 +267,7 @@ class MainActivity : Activity() {
 
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val cardRects = mutableListOf<Pair<RectF, Card>>()
+        private val density = resources.displayMetrics.density
 
         private val green = Color.rgb(9, 91, 57)
         private val darkGreen = Color.rgb(5, 49, 35)
@@ -306,10 +315,15 @@ class MainActivity : Activity() {
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
 
-            val w = width.toFloat()
-            val h = height.toFloat()
+            // تبدیل پیکسل گوشی به واحد واقعی dp
+            canvas.save()
+            canvas.scale(density, density)
 
-            cardWidth = minOf(45f, (w - 20f) / 7.4f)
+            val w = width / density
+            val h = height / density
+
+            // کارت‌ها بر اساس عرض واقعی صفحه بزرگ می‌شوند
+            cardWidth = minOf(48f, (w - 30f) / 7.3f)
             cardHeight = cardWidth * 1.48f
 
             canvas.drawColor(darkGreen)
@@ -342,6 +356,8 @@ class MainActivity : Activity() {
             drawCenter(canvas, w, h)
             drawScore(canvas, w, h)
             drawPlayerHand(canvas, w, h)
+
+            canvas.restore()
         }
 
         private fun drawHeader(canvas: Canvas, w: Float) {
@@ -362,27 +378,18 @@ class MainActivity : Activity() {
             h: Float
         ) {
             drawPlayerName(
-                canvas,
-                "ربات ۱",
-                w / 2,
-                104f,
-                hands[1].size
+                canvas, "ربات ۱",
+                w / 2, 104f, hands[1].size
             )
 
             drawPlayerName(
-                canvas,
-                "هم‌تیمی",
-                48f,
-                h * 0.44f,
-                hands[2].size
+                canvas, "هم‌تیمی",
+                48f, h * 0.44f, hands[2].size
             )
 
             drawPlayerName(
-                canvas,
-                "ربات ۲",
-                w - 48f,
-                h * 0.44f,
-                hands[3].size
+                canvas, "ربات ۲",
+                w - 48f, h * 0.44f, hands[3].size
             )
 
             drawBack(canvas, w / 2 - 15f, 116f)
@@ -399,12 +406,8 @@ class MainActivity : Activity() {
         ) {
             drawText(canvas, name, x, y, 15f, white, bold = true)
             drawText(
-                canvas,
-                "$count کارت",
-                x,
-                y + 18f,
-                11f,
-                Color.LTGRAY
+                canvas, "$count کارت",
+                x, y + 18f, 11f, Color.LTGRAY
             )
         }
 
@@ -415,8 +418,7 @@ class MainActivity : Activity() {
         ) {
             val rect = RectF(
                 x, y,
-                x + 30f,
-                y + 43f
+                x + 30f, y + 43f
             )
 
             roundedRect(canvas, rect, Color.rgb(25, 54, 135), 5f)
@@ -424,12 +426,13 @@ class MainActivity : Activity() {
             paint.color = gold
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = 1.3f
+
             canvas.drawRoundRect(
                 RectF(x + 3f, y + 3f, x + 27f, y + 40f),
                 4f, 4f, paint
             )
-            paint.style = Paint.Style.FILL
 
+            paint.style = Paint.Style.FILL
             drawText(canvas, "✦", x + 15f, y + 27f, 17f, white)
         }
 
@@ -470,34 +473,24 @@ class MainActivity : Activity() {
             w: Float,
             h: Float
         ) {
-            val y = h - (cardHeight * 2f) - 72f
+            val y = h - (cardHeight * 2f) - 78f
 
             drawText(
                 canvas,
                 "شما و هم‌تیمی: $teamUs",
-                w / 2,
-                y,
-                14f,
-                white,
-                bold = true
+                w / 2, y, 14f, white, bold = true
             )
 
             drawText(
                 canvas,
                 "ربات‌ها: $teamThem",
-                w / 2,
-                y + 20f,
-                13f,
-                gold
+                w / 2, y + 20f, 13f, gold
             )
 
             drawText(
                 canvas,
                 message,
-                w / 2,
-                y + 42f,
-                12f,
-                Color.YELLOW
+                w / 2, y + 42f, 12f, Color.YELLOW
             )
         }
 
@@ -513,11 +506,14 @@ class MainActivity : Activity() {
 
             val gap = 3f
             val rowCount = 7
-            val totalWidth = rowCount * cardWidth + (rowCount - 1) * gap
+            val totalWidth =
+                rowCount * cardWidth + (rowCount - 1) * gap
+
             val startX = (w - totalWidth) / 2f
 
-            val bottom = h - 12f
-            val rowGap = 5f
+            // فاصله امن از پایین صفحه و نوار دکمه‌های گوشی
+            val bottom = h - 18f
+            val rowGap = 7f
             val y2 = bottom - cardHeight
             val y1 = y2 - cardHeight - rowGap
 
@@ -541,8 +537,7 @@ class MainActivity : Activity() {
             addShadow: Boolean
         ): RectF {
             val rect = RectF(
-                x,
-                y,
+                x, y,
                 x + cardWidth,
                 y + cardHeight
             )
@@ -550,9 +545,11 @@ class MainActivity : Activity() {
             if (addShadow) {
                 paint.color = Color.argb(80, 0, 0, 0)
                 canvas.drawRoundRect(
-                    RectF(x + 2f, y + 3f,
+                    RectF(
+                        x + 2f, y + 3f,
                         x + cardWidth + 2f,
-                        y + cardHeight + 3f),
+                        y + cardHeight + 3f
+                    ),
                     6f, 6f, paint
                 )
             }
@@ -562,12 +559,16 @@ class MainActivity : Activity() {
             paint.color = Color.rgb(220, 220, 220)
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = 0.8f
+
             canvas.drawRoundRect(
-                RectF(x + 2f, y + 2f,
+                RectF(
+                    x + 2f, y + 2f,
                     x + cardWidth - 2f,
-                    y + cardHeight - 2f),
+                    y + cardHeight - 2f
+                ),
                 5f, 5f, paint
             )
+
             paint.style = Paint.Style.FILL
 
             val suitColor =
@@ -578,8 +579,8 @@ class MainActivity : Activity() {
                 canvas,
                 card.label(),
                 x + 10f,
-                y + 17f,
-                13f,
+                y + 19f,
+                16f,
                 suitColor,
                 bold = true
             )
@@ -588,8 +589,8 @@ class MainActivity : Activity() {
                 canvas,
                 card.suit,
                 x + cardWidth / 2,
-                y + cardHeight * 0.67f,
-                25f,
+                y + cardHeight * 0.68f,
+                27f,
                 suitColor,
                 bold = true
             )
@@ -600,8 +601,12 @@ class MainActivity : Activity() {
         override fun onTouchEvent(event: MotionEvent): Boolean {
             if (event.action == MotionEvent.ACTION_UP) {
                 if (turn == 0 && !gameOver && !dealing) {
+                    // مختصات لمس هم به dp تبدیل می‌شوند
+                    val touchX = event.x / density
+                    val touchY = event.y / density
+
                     for ((rect, card) in cardRects) {
-                        if (rect.contains(event.x, event.y)) {
+                        if (rect.contains(touchX, touchY)) {
                             playCard(0, card)
                             return true
                         }
